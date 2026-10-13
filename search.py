@@ -13,12 +13,16 @@ import json
 from datetime import datetime
 
 # ── 設定 ──────────────────────────────────────────────────────────────────────
-OUTPUT_DIR = "/Users/ruru/RuDatas/國北護/00.畢業論文/02.報告/1150515"
+OUTPUT_DIR = os.environ.get("LIT_OUTPUT_DIR", "./literature_output")
 OUTPUT_FILE = os.path.join(OUTPUT_DIR, f"literature_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv")
 
-PUBMED_KEY = "9dac2a19d96ed694a128d242664f6c9b5608"
-WOS_KEY    = "2080c67ce7d5fcf30aab6ef258a034e18a9993f3"
-SCOPUS_KEY = "dee2e311a0b562b50f23e2b4f00b63d6"
+# API key 從環境變數讀取，不寫在程式碼裡
+#   export PUBMED_API_KEY=...   (NCBI E-utilities)
+#   export WOS_API_KEY=...      (Clarivate Web of Science Starter API)
+#   export SCOPUS_API_KEY=...   (Elsevier Scopus API)
+PUBMED_KEY = os.environ.get("PUBMED_API_KEY") or None  # None 時 requests 會自動省略此參數
+WOS_KEY    = os.environ.get("WOS_API_KEY", "")
+SCOPUS_KEY = os.environ.get("SCOPUS_API_KEY", "")
 
 # ── 搜尋查詢 ──────────────────────────────────────────────────────────────────
 QUERIES = {
@@ -250,13 +254,24 @@ def main():
     all_results = []
     seen_titles = set()
 
+    # PubMed 沒有 key 也能查（只是速率較低）；WoS / Scopus 沒有 key 就跳過
+    active_searchers = [search_pubmed]
+    if SCOPUS_KEY:
+        active_searchers.append(search_scopus)
+    else:
+        print("⚠️  未設定 SCOPUS_API_KEY，略過 Scopus")
+    if WOS_KEY:
+        active_searchers.append(search_wos)
+    else:
+        print("⚠️  未設定 WOS_API_KEY，略過 Web of Science")
+
     for module, queries in QUERIES.items():
         print(f"\n{'='*50}")
         print(f"模組：{module}")
         print('='*50)
         for q in queries:
             print(f"\n查詢：{q}")
-            for fn in [search_pubmed, search_scopus, search_wos]:
+            for fn in active_searchers:
                 try:
                     res = fn(q, max_results=200)
                     for r in res:

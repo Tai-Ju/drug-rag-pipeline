@@ -1,4 +1,28 @@
-.env
+# 資料庫與備份
+chroma_db*/
+# 原始資料（由 fetch_*.py 重新下載）
+*.json
+!cases/cases_pretest.json
+!cases/cases_dev.json
+!cases/cases_formal_template.json
+!rag/fda_labels/build_log.json
+rag/fda_labels/chunks.jsonl
+rag/tw_data/
+# 有著作權的指引 PDF 與衍生文字
+rag/*.pdf
+rag/*.xlsx
+rag/*.html
+rag/guideline_texts/
+# 正式案例與實驗結果（正式實驗結束前不公開）
+cases/cases_formal.json
+runs/
+output/
+# 舊版與雜項
+舊版備份/
+SKILL.md
+eval_dashboard.html
 __pycache__/
-chroma_db/
-literature_output/
+.DS_Store
+
+# 案例說明（口試後公開）
+cases/

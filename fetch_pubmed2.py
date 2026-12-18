@@ -1,8 +1,11 @@
-import requests
-import json
+"""
+fetch_pubmed2.py — 第二批關鍵字
+🔧 FIX: 使用 _pubmed_common 帶 api_key
+"""
 import time
+from _pubmed_common import pubmed_search, pubmed_summary, parse_article, merge_and_save
 
-keywords = [
+KEYWORDS = [
     'antibiotic resistance treatment', 'cholesterol lowering medication',
     'asthma inhaler therapy', 'anxiety medication treatment',
     'insomnia sleep medication', 'anti-inflammatory drug therapy',
@@ -12,56 +15,21 @@ keywords = [
     'migraine medication treatment', 'epilepsy anticonvulsant therapy',
     'kidney disease medication', 'liver disease drug therapy',
     'heart failure medication', 'stroke prevention medication',
-    'rheumatoid arthritis treatment', 'COVID antiviral treatment'
+    'rheumatoid arthritis treatment', 'COVID antiviral treatment',
 ]
 
 all_articles = []
-
-for kw in keywords:
-    search_url = f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term={kw}&retmax=50&retmode=json"
-    res = requests.get(search_url)
-    ids = res.json().get('esearchresult', {}).get('idlist', [])
+for kw in KEYWORDS:
+    ids = pubmed_search(kw, retmax=50)
     if not ids:
         continue
-
-    summary_url = f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&id={','.join(ids)}&retmode=json"
-    res = requests.get(summary_url)
-    data = res.json().get('result', {})
-
+    data = pubmed_summary(ids)
     for pid in ids:
-        if pid in data:
-            article = data[pid]
-            title = article.get('title', '')
-            source = article.get('source', '')
-            pubdate = article.get('pubdate', '')
-            authors = ', '.join([a.get('name', '') for a in article.get('authors', [])[:3]])
-            if title:
-                all_articles.append({
-                    'title': title,
-                    'journal': source,
-                    'date': pubdate,
-                    'authors': authors,
-                    'keyword': kw,
-                    'pmid': pid
-                })
+        a = parse_article(data, pid, kw)
+        if a:
+            all_articles.append(a)
+    print(f"{kw}: 累計 {len(all_articles)} 筆")
+    time.sleep(0.3)
 
-    print(f"{kw}: 共 {len(all_articles)} 筆累計")
-    time.sleep(0.5)
-
-# 合併第一批
-with open('pubmed.json') as f:
-    old = json.load(f)['articles']
-
-all_articles = old + all_articles
-
-# 去重
-seen = set()
-unique = []
-for a in all_articles:
-    if a['pmid'] not in seen:
-        seen.add(a['pmid'])
-        unique.append(a)
-
-with open('pubmed.json', 'w') as f:
-    json.dump({'articles': unique}, f)
+unique = merge_and_save(all_articles)
 print(f"完成，共 {len(unique)} 筆")

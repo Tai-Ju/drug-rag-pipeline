@@ -3,6 +3,12 @@
 文獻搜尋腳本：Local LLM + RAG + 住院藥局用藥建議
 來源：PubMed、Web of Science、Scopus
 輸出：CSV 格式
+
+🔧 FIX:
+  1. API key 改從環境變數讀取，不硬編碼在程式裡
+  2. OUTPUT_DIR 改為相對路徑，換電腦也能跑
+  3. Scopus dc:description 可能為 None，加保護避免 crash
+  4. WOS / Scopus abstract 同樣加 None 保護
 """
 
 import requests
@@ -13,16 +19,22 @@ import json
 from datetime import datetime
 
 # ── 設定 ──────────────────────────────────────────────────────────────────────
-OUTPUT_DIR = os.environ.get("LIT_OUTPUT_DIR", "./literature_output")
-OUTPUT_FILE = os.path.join(OUTPUT_DIR, f"literature_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv")
+# 🔧 FIX: 從環境變數讀取，不寫死在程式碼裡
+#   使用前請先 export PUBMED_API_KEY="xxx" SCOPUS_API_KEY="xxx" WOS_API_KEY="xxx"
+PUBMED_KEY = os.getenv("PUBMED_API_KEY", "")
+WOS_KEY    = os.getenv("WOS_API_KEY",    "")
+SCOPUS_KEY = os.getenv("SCOPUS_API_KEY", "")
 
-# API key 從環境變數讀取，不寫在程式碼裡
-#   export PUBMED_API_KEY=...   (NCBI E-utilities)
-#   export WOS_API_KEY=...      (Clarivate Web of Science Starter API)
-#   export SCOPUS_API_KEY=...   (Elsevier Scopus API)
-PUBMED_KEY = os.environ.get("PUBMED_API_KEY") or None  # None 時 requests 會自動省略此參數
-WOS_KEY    = os.environ.get("WOS_API_KEY", "")
-SCOPUS_KEY = os.environ.get("SCOPUS_API_KEY", "")
+if not PUBMED_KEY:
+    print("⚠ 未設定 PUBMED_API_KEY，PubMed rate limit 較低（3 req/s）")
+if not WOS_KEY:
+    print("⚠ 未設定 WOS_API_KEY，WOS 查詢可能失敗")
+if not SCOPUS_KEY:
+    print("⚠ 未設定 SCOPUS_API_KEY，Scopus 查詢可能失敗")
+
+# 🔧 FIX: 使用相對路徑，輸出在腳本旁的 output/ 資料夾
+OUTPUT_DIR  = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
+OUTPUT_FILE = os.path.join(OUTPUT_DIR, f"literature_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv")
 
 # ── 搜尋查詢 ──────────────────────────────────────────────────────────────────
 QUERIES = {
@@ -56,26 +68,28 @@ QUERIES = {
     ],
 }
 
-CSV_FIELDS = ["title", "authors", "year", "journal_source", "abstract", "doi", "keywords", "source_db"]
+CSV_FIELDS = ["title", "authors", "year", "journal_source",
+              "abstract", "doi", "keywords", "source_db"]
+
 
 # ── PubMed ────────────────────────────────────────────────────────────────────
 def search_pubmed(query, max_results=500):
     results = []
     base = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
-    
-    # 搜尋 ID
-    search_url = f"{base}/esearch.fcgi"
-    params = {
-        "db": "pubmed",
-        "term": f"({query}) AND (2022:2026[pdat])",
-        "retmax": max_results,
-        "api_key": PUBMED_KEY,
+
+    search_params = {
+        "db":      "pubmed",
+        "term":    f"({query}) AND (2022:2026[pdat])",
+        "retmax":  max_results,
         "retmode": "json",
     }
+    if PUBMED_KEY:
+        search_params["api_key"] = PUBMED_KEY  # 🔧 FIX: 帶 key
+
     try:
-        r = requests.get(search_url, params=params, timeout=30)
+        r   = requests.get(f"{base}/esearch.fcgi", params=search_params, timeout=30)
         ids = r.json().get("esearchresult", {}).get("idlist", [])
-        print(f"  PubMed [{query[:40]}...]: {len(ids)} 筆")
+        print(f"  PubMed [{query[:40]}]: {len(ids)} 筆")
     except Exception as e:
         print(f"  PubMed 搜尋失敗: {e}")
         return results
@@ -83,48 +97,44 @@ def search_pubmed(query, max_results=500):
     if not ids:
         return results
 
-    # 批次抓摘要
+    import xml.etree.ElementTree as ET
     batch_size = 100
     for i in range(0, len(ids), batch_size):
-        batch = ids[i:i+batch_size]
-        fetch_url = f"{base}/efetch.fcgi"
+        batch = ids[i:i + batch_size]
         fetch_params = {
-            "db": "pubmed",
-            "id": ",".join(batch),
+            "db":      "pubmed",
+            "id":      ",".join(batch),
             "rettype": "xml",
             "retmode": "xml",
-            "api_key": PUBMED_KEY,
         }
+        if PUBMED_KEY:
+            fetch_params["api_key"] = PUBMED_KEY
         try:
-            fr = requests.get(fetch_url, params=fetch_params, timeout=60)
-            import xml.etree.ElementTree as ET
+            fr   = requests.get(f"{base}/efetch.fcgi", params=fetch_params, timeout=60)
             root = ET.fromstring(fr.content)
             for article in root.findall(".//PubmedArticle"):
                 try:
-                    title = article.findtext(".//ArticleTitle", "")
+                    title    = article.findtext(".//ArticleTitle", "")
                     abstract = " ".join([t.text or "" for t in article.findall(".//AbstractText")])
-                    year = article.findtext(".//PubDate/Year", "")
-                    journal = article.findtext(".//Journal/Title", "")
-                    doi = article.findtext(".//ELocationID[@EIdType='doi']", "")
-                    authors_list = []
-                    for a in article.findall(".//Author"):
-                        ln = a.findtext("LastName", "")
-                        fn = a.findtext("ForeName", "")
-                        if ln:
-                            authors_list.append(f"{ln} {fn}".strip())
-                    authors = "; ".join(authors_list[:5])
+                    year     = article.findtext(".//PubDate/Year", "")
+                    journal  = article.findtext(".//Journal/Title", "")
+                    doi      = article.findtext(".//ELocationID[@EIdType='doi']", "")
+                    authors  = "; ".join([
+                        f"{a.findtext('LastName','')} {a.findtext('ForeName','')}".strip()
+                        for a in article.findall(".//Author") if a.findtext("LastName")
+                    ][:5])
                     keywords = "; ".join([k.text or "" for k in article.findall(".//Keyword")])
                     results.append({
-                        "title": title,
-                        "authors": authors,
-                        "year": year,
+                        "title":          title,
+                        "authors":        authors,
+                        "year":           year,
                         "journal_source": journal,
-                        "abstract": abstract[:1000],
-                        "doi": doi,
-                        "keywords": keywords,
-                        "source_db": "PubMed",
+                        "abstract":       abstract[:1000],
+                        "doi":            doi,
+                        "keywords":       keywords,
+                        "source_db":      "PubMed",
                     })
-                except:
+                except Exception:
                     pass
             time.sleep(0.4)
         except Exception as e:
@@ -133,75 +143,75 @@ def search_pubmed(query, max_results=500):
     return results
 
 
-# ── Scopus (SDOL) ─────────────────────────────────────────────────────────────
+# ── Scopus ────────────────────────────────────────────────────────────────────
 def search_scopus(query, max_results=500):
     results = []
-    url = "https://api.elsevier.com/content/search/scopus"
+    url     = "https://api.elsevier.com/content/search/scopus"
     headers = {"X-ELS-APIKey": SCOPUS_KEY, "Accept": "application/json"}
-    
+
     start = 0
     count = 25
-    fetched = 0
-    
-    while fetched < max_results:
+
+    while len(results) < max_results:
         params = {
             "query": f"TITLE-ABS-KEY({query}) AND PUBYEAR > 2021 AND PUBYEAR < 2027",
             "count": count,
             "start": start,
-            "field": "dc:title,dc:creator,prism:coverDate,prism:publicationName,dc:description,prism:doi,authkeywords",
+            "field": "dc:title,dc:creator,prism:coverDate,prism:publicationName,"
+                     "dc:description,prism:doi,authkeywords",
         }
         try:
-            r = requests.get(url, headers=headers, params=params, timeout=30)
-            data = r.json()
+            r       = requests.get(url, headers=headers, params=params, timeout=30)
+            data    = r.json()
             entries = data.get("search-results", {}).get("entry", [])
             if not entries:
                 break
-            
+
             total = int(data.get("search-results", {}).get("opensearch:totalResults", 0))
             if start == 0:
-                print(f"  Scopus [{query[:40]}...]: 共 {total} 筆，抓取前 {min(total, max_results)} 筆")
-            
+                print(f"  Scopus [{query[:40]}]: 共 {total} 筆")
+
             for e in entries:
-                year = (e.get("prism:coverDate", "")[:4])
+                year = (e.get("prism:coverDate") or "")[:4]
                 results.append({
-                    "title": e.get("dc:title", ""),
-                    "authors": e.get("dc:creator", ""),
-                    "year": year,
+                    "title":          e.get("dc:title", ""),
+                    "authors":        e.get("dc:creator", ""),
+                    "year":           year,
                     "journal_source": e.get("prism:publicationName", ""),
-                    "abstract": e.get("dc:description", "")[:1000],
-                    "doi": e.get("prism:doi", ""),
-                    "keywords": e.get("authkeywords", ""),
-                    "source_db": "Scopus",
+                    # 🔧 FIX: dc:description 可能為 None，加 `or ""` 保護
+                    "abstract":       (e.get("dc:description") or "")[:1000],
+                    "doi":            e.get("prism:doi", ""),
+                    # 🔧 FIX: authkeywords 同樣可能 None
+                    "keywords":       (e.get("authkeywords") or ""),
+                    "source_db":      "Scopus",
                 })
-            
-            fetched += len(entries)
-            start += count
-            if fetched >= total:
+
+            start += len(entries)
+            if start >= total:
                 break
             time.sleep(0.5)
         except Exception as e:
             print(f"  Scopus 失敗: {e}")
             break
-    
+
     return results
 
 
 # ── Web of Science ─────────────────────────────────────────────────────────────
 def search_wos(query, max_results=500):
     results = []
-    url = "https://api.clarivate.com/apis/wos-starter/v1/documents"
+    url     = "https://api.clarivate.com/apis/wos-starter/v1/documents"
     headers = {"X-ApiKey": WOS_KEY, "Accept": "application/json"}
-    
-    page = 1
+
+    page  = 1
     limit = 50
-    fetched = 0
-    
-    while fetched < max_results:
+
+    while len(results) < max_results:
         params = {
-            "q": f"TS=({query})",
-            "db": "WOS",
-            "limit": limit,
-            "page": page,
+            "q":               f"TS=({query})",
+            "db":              "WOS",
+            "limit":           limit,
+            "page":            page,
             "publishTimeSpan": "2022-01-01+2026-12-31",
         }
         try:
@@ -209,89 +219,76 @@ def search_wos(query, max_results=500):
             if r.status_code != 200:
                 print(f"  WOS 錯誤 {r.status_code}: {r.text[:200]}")
                 break
-            data = r.json()
-            hits = data.get("hits", [])
+            data  = r.json()
+            hits  = data.get("hits", [])
             if not hits:
                 break
-            
+
             total = data.get("metadata", {}).get("total", 0)
             if page == 1:
-                print(f"  WOS [{query[:40]}...]: 共 {total} 筆")
-            
+                print(f"  WOS [{query[:40]}]: 共 {total} 筆")
+
             for h in hits:
-                names = h.get("names", {})
-                authors = "; ".join([a.get("displayName", "") for a in names.get("authors", [])[:5]])
-                source = h.get("source", {})
+                names      = h.get("names", {})
+                authors    = "; ".join([
+                    a.get("displayName", "") for a in names.get("authors", [])[:5]
+                ])
+                source      = h.get("source", {})
                 identifiers = h.get("identifiers", {})
-                doi = next((i.get("value", "") for i in identifiers.get("doi", [])), "")
-                keywords = "; ".join(h.get("keywords", {}).get("authorKeywords", []))
+                doi         = next((i.get("value", "") for i in identifiers.get("doi", [])), "")
+                keywords    = "; ".join(h.get("keywords", {}).get("authorKeywords", []))
                 results.append({
-                    "title": h.get("title", ""),
-                    "authors": authors,
-                    "year": str(source.get("publishYear", "")),
+                    "title":          h.get("title", ""),
+                    "authors":        authors,
+                    "year":           str(source.get("publishYear", "")),
                     "journal_source": source.get("sourceTitle", ""),
-                    "abstract": h.get("abstract", "")[:1000],
-                    "doi": doi,
-                    "keywords": keywords,
-                    "source_db": "WOS",
+                    # 🔧 FIX: abstract 可能 None
+                    "abstract":       (h.get("abstract") or "")[:1000],
+                    "doi":            doi,
+                    "keywords":       keywords,
+                    "source_db":      "WOS",
                 })
-            
-            fetched += len(hits)
-            page += 1
-            if fetched >= total:
+
+            if len(results) >= total:
                 break
+            page += 1
             time.sleep(0.5)
         except Exception as e:
             print(f"  WOS 失敗: {e}")
             break
-    
+
     return results
 
 
 # ── 主程式 ─────────────────────────────────────────────────────────────────────
 def main():
     os.makedirs(OUTPUT_DIR, exist_ok=True)
-    all_results = []
-    seen_titles = set()
-
-    # PubMed 沒有 key 也能查（只是速率較低）；WoS / Scopus 沒有 key 就跳過
-    active_searchers = [search_pubmed]
-    if SCOPUS_KEY:
-        active_searchers.append(search_scopus)
-    else:
-        print("⚠️  未設定 SCOPUS_API_KEY，略過 Scopus")
-    if WOS_KEY:
-        active_searchers.append(search_wos)
-    else:
-        print("⚠️  未設定 WOS_API_KEY，略過 Web of Science")
+    all_results  = []
+    seen_titles  = set()
 
     for module, queries in QUERIES.items():
         print(f"\n{'='*50}")
         print(f"模組：{module}")
-        print('='*50)
+        print('=' * 50)
         for q in queries:
             print(f"\n查詢：{q}")
-            for fn in active_searchers:
+            for fn in [search_pubmed, search_scopus, search_wos]:
                 try:
-                    res = fn(q, max_results=200)
-                    for r in res:
-                        title_key = r["title"].lower().strip()
-                        if title_key and title_key not in seen_titles:
-                            seen_titles.add(title_key)
+                    for r in fn(q, max_results=200):
+                        key = r["title"].lower().strip()
+                        if key and key not in seen_titles:
+                            seen_titles.add(key)
                             all_results.append(r)
                 except Exception as e:
                     print(f"  錯誤: {e}")
             time.sleep(1)
 
-    # 輸出 CSV
-    print(f"\n\n總計去重後：{len(all_results)} 筆")
+    print(f"\n總計去重後：{len(all_results)} 筆")
     print(f"寫入：{OUTPUT_FILE}")
-    
     with open(OUTPUT_FILE, "w", newline="", encoding="utf-8-sig") as f:
         writer = csv.DictWriter(f, fieldnames=CSV_FIELDS)
         writer.writeheader()
         writer.writerows(all_results)
-    
     print("✅ 完成")
 
 

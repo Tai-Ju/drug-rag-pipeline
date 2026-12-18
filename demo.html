@@ -4,806 +4,134 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>地端用藥建議系統 · Demo</title>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  :root {
-    --bg: #f0f4f8;
-    --surface: #ffffff;
-    --surface2: #f7fafc;
-    --border: #e2e8f0;
-    --accent: #4299e1;
-    --text: #1a202c;
-    --muted: #718096;
-    --sans: 'Noto Sans TC', -apple-system, sans-serif;
-    --mono: 'JetBrains Mono', monospace;
-  }
-  body {
-    font-family: var(--sans);
-    background: var(--bg);
-    color: var(--text);
-    min-height: 100vh;
-    padding: 24px 16px 48px;
-  }
-
-  /* ─── HEADER ─── */
-  .header { text-align: center; margin-bottom: 28px; }
-  .header h1 { font-size: 22px; font-weight: 500; color: var(--text); margin-bottom: 4px; }
-  .subtitle { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
-  .demo-banner {
-    display: inline-block;
-    background: #fff8e1;
-    border: 1px solid #f6c90e;
-    border-radius: 20px;
-    padding: 4px 14px;
-    font-size: 12px;
-    color: #7a5c00;
-    font-family: var(--mono);
-  }
-
-  /* ─── INPUT AREA ─── */
-  .input-area {
-    background: var(--surface);
-    border-radius: 16px;
-    padding: 20px 24px;
-    max-width: 860px;
-    margin: 0 auto 24px;
-    box-shadow: 0 2px 12px rgba(0,0,0,0.07);
-  }
-  textarea {
-    width: 100%;
-    padding: 12px 14px;
-    border: 2px solid var(--border);
-    border-radius: 10px;
-    font-size: 14px;
-    font-family: var(--sans);
-    resize: none;
-    height: 80px;
-    outline: none;
-    color: var(--text);
-    background: var(--surface);
-    transition: border 0.2s;
-    line-height: 1.6;
-  }
-  textarea:focus { border-color: var(--accent); }
-
-  .quick-btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
-  .quick-btn {
-    padding: 6px 14px;
-    background: #ebf8ff;
-    border: 1px solid #bee3f8;
-    border-radius: 20px;
-    font-size: 12px;
-    color: #2b6cb0;
-    cursor: pointer;
-    transition: all 0.18s;
-    font-family: var(--sans);
-  }
-  .quick-btn:hover { background: #bee3f8; }
-  .quick-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
-
-  button.ask-btn {
-    width: 100%;
-    padding: 12px;
-    background: var(--accent);
-    color: white;
-    border: none;
-    border-radius: 10px;
-    font-size: 14px;
-    font-family: var(--sans);
-    cursor: pointer;
-    transition: background 0.2s;
-    margin-top: 4px;
-  }
-  button.ask-btn:hover { background: #3182ce; }
-
-  /* ─── STATUS BAR ─── */
-  .status-bar {
-    max-width: 860px;
-    margin: 0 auto 16px;
-    display: none;
-    align-items: center;
-    gap: 10px;
-    font-size: 13px;
-    color: var(--muted);
-    font-family: var(--mono);
-  }
-  .status-bar.show { display: flex; }
-  .spinner {
-    width: 16px; height: 16px;
-    border: 2px solid #bee3f8;
-    border-top-color: var(--accent);
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-    flex-shrink: 0;
-  }
-  @keyframes spin { to { transform: rotate(360deg); } }
-
-  /* ─── RESULTS ─── */
-  .results {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 16px;
-    max-width: 1400px;
-    margin: 0 auto;
-  }
-  @media (max-width: 768px) { .results { grid-template-columns: 1fr; } }
-
-  .card {
-    background: var(--surface);
-    border-radius: 14px;
-    padding: 18px 20px;
-    box-shadow: 0 2px 12px rgba(0,0,0,0.07);
-    display: none;
-    opacity: 0;
-    transform: translateY(10px);
-    transition: opacity 0.4s, transform 0.4s;
-  }
-  .card.show { display: block; }
-  .card.visible { opacity: 1; transform: translateY(0); }
-
-  .card-header {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 14px;
-    padding-bottom: 12px;
-    border-bottom: 2px solid var(--border);
-  }
-
-  .model-badge {
-    padding: 3px 10px;
-    border-radius: 12px;
-    font-size: 11px;
-    font-weight: 500;
-    font-family: var(--mono);
-    color: white;
-  }
-  .badge-llama   { background: #4299e1; }
-  .badge-qwen    { background: #48bb78; }
-  .badge-gemma   { background: #9f7aea; }
-
-  .rag-tag, .no-rag-tag {
-    font-size: 11px;
-    padding: 2px 8px;
-    border-radius: 8px;
-    font-family: var(--mono);
-  }
-  .rag-tag    { background: #ebf8ff; color: #2b6cb0; border: 1px solid #bee3f8; }
-  .no-rag-tag { background: #fff5f5; color: #c53030; border: 1px solid #fed7d7; }
-
-  .answer {
-    font-size: 13.5px;
-    line-height: 1.85;
-    color: #2d3748;
-    white-space: pre-wrap;
-    margin-bottom: 14px;
-    min-height: 80px;
-  }
-
-  /* typing cursor */
-  .answer.typing::after {
-    content: '▋';
-    animation: blink 0.7s step-end infinite;
-    color: var(--accent);
-    font-size: 12px;
-  }
-  @keyframes blink { 50% { opacity: 0; } }
-
-  .sources {
-    padding: 10px 12px;
-    background: var(--surface2);
-    border-radius: 8px;
-  }
-  .sources h4 { font-size: 11px; color: var(--muted); margin-bottom: 8px; font-weight: 400; }
-  .source-item {
-    display: flex;
-    align-items: center;
-    padding: 3px 0;
-    font-size: 12px;
-    color: #4a5568;
-    border-bottom: 1px solid var(--border);
-  }
-  .source-item:last-child { border-bottom: none; }
-  .src-badge {
-    font-size: 10px;
-    padding: 2px 7px;
-    border-radius: 6px;
-    margin-right: 8px;
-    color: white;
-    font-family: var(--mono);
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-  .badge-fda      { background: #4299e1; }
-  .badge-rxnorm   { background: #48bb78; }
-  .badge-adverse  { background: #ed8936; }
-  .badge-pubmed   { background: #9f7aea; }
-  .badge-safety   { background: #f56565; }
-  .badge-approved { background: #38b2ac; }
-  .badge-who      { background: #667eea; }
-
-  .disclaimer {
-    text-align: center;
-    font-size: 12px;
-    color: var(--muted);
-    margin-top: 28px;
-  }
-
-  /* empty state */
-  .empty-state {
-    grid-column: 1 / -1;
-    text-align: center;
-    padding: 3rem;
-    color: var(--muted);
-    font-size: 14px;
-  }
-  .empty-state .icon { font-size: 40px; margin-bottom: 12px; }
+:root{--bg:#f5f7fb;--panel:#fff;--ink:#1b2333;--muted:#6b7486;--line:#e3e8f0;--blue:#2563eb;--bluebg:#eaf1ff;--green:#15803d;--greenbg:#e8f6ed;--gray:#8a94a6;--graybg:#f0f2f6;--side:#141b2d}
+*{box-sizing:border-box}body{margin:0;font-family:'Noto Sans TC',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.6}
+.app{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+aside{background:var(--side);color:#cdd5e6;padding:20px 16px}
+aside h1{font-size:16px;color:#fff;margin:0 0 2px}aside .tag{font-size:11px;color:#8792ab;margin-bottom:22px}
+aside h3{font-size:11px;letter-spacing:.08em;color:#7b86a0;margin:22px 0 8px;font-weight:500}
+.case{display:block;width:100%;text-align:left;background:none;border:1px solid transparent;color:#cdd5e6;border-radius:10px;padding:10px 12px;margin-bottom:6px;cursor:pointer;font:inherit}
+.case:hover{background:#1e2740}.case.on{background:#24314f;border-color:#3b4a70;color:#fff}
+.case small{display:block;color:#8792ab;font-size:11px}
+.kb li{font-size:12px;list-style:none;padding:2px 0}.kb{padding:0;margin:0}
+.kb b{color:#fff;font-weight:500;font-family:'JetBrains Mono',monospace;font-size:11px;float:right}
+main{padding:24px 28px;max-width:1500px}
+.banner{background:#fff7e6;border:1px solid #f3d59b;color:#8a5a00;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:18px}
+.banner a{color:#8a5a00}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px}
+.q{font-size:17px;font-weight:700;margin:4px 0 10px}
+.profile{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 18px;font-size:13px;color:var(--muted)}
+.profile b{color:var(--ink);font-weight:500}
+.toolbar{display:flex;gap:8px;align-items:center;margin:4px 0 14px;flex-wrap:wrap}
+.seg{display:inline-flex;background:var(--graybg);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;padding:6px 14px;border-radius:999px;font:inherit;cursor:pointer;color:var(--muted)}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px}
+.out h4{margin:0;font-size:15px;display:flex;align-items:center;gap:8px}
+.pill{font-size:11px;border-radius:999px;padding:2px 8px;font-weight:500}
+.pill.rag{background:var(--greenbg);color:var(--green)}.pill.norag{background:var(--graybg);color:var(--gray)}
+.metrics{display:flex;gap:14px;flex-wrap:wrap;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);margin:6px 0 10px;padding-bottom:10px;border-bottom:1px dashed var(--line)}
+.body{font-size:13.5px}.body p{margin:6px 0}.body ul{margin:4px 0;padding-left:20px}.body li{margin:2px 0}
+.body .sec{font-weight:700;color:var(--blue);margin-top:12px}
+.cite{display:inline-block;background:var(--bluebg);color:var(--blue);border-radius:5px;padding:0 5px;font-size:11.5px;font-family:'JetBrains Mono',monospace;cursor:pointer}
+.gk{display:inline-block;background:var(--graybg);color:var(--gray);border-radius:5px;padding:0 5px;font-size:11.5px}
+.ev{font-size:12.5px}.ev details{border-top:1px solid var(--line);padding:8px 0}.ev summary{cursor:pointer}
+.ev .src{display:inline-block;min-width:22px;font-family:'JetBrains Mono',monospace;color:var(--blue)}
+.ev .txt{color:var(--muted);margin:6px 0 0 22px;white-space:pre-wrap}
+.ev details.hl{background:#fffbea}
+.disc{font-size:12px;color:var(--muted);text-align:center;margin:20px 0}
+@media(max-width:900px){.app{grid-template-columns:1fr}aside{padding-bottom:6px}}
 </style>
 </head>
 <body>
-
-<div class="header">
+<div class="app">
+<aside>
   <h1>💊 地端用藥建議系統</h1>
-  <p class="subtitle">先導測試版範例（LLaMA 3 · Qwen3:8b · Gemma3:27b · 68,674 筆）｜正式系統：Qwen3 8B · Gemma 3 27B · MedGemma 27B · Baichuan-M2 32B · 173,985 個片段</p>
-  <span class="demo-banner">⚡ STATIC DEMO — 下方為先導測試時期的範例回答，非正式實驗結果；正式系統在本機執行，架構見 <a href="index.html">系統架構頁</a></span>
-</div>
-
-<div class="input-area">
-  <textarea id="question" readonly placeholder="請選擇下方範例問題..."></textarea>
-  <div class="quick-btns">
-    <span class="quick-btn" data-key="ckd">🫘 CKD 用藥安全</span>
-    <span class="quick-btn" data-key="htn">❤️ 高血壓用藥</span>
-    <span class="quick-btn" data-key="inter">⚠️ 藥物交互作用</span>
-    <span class="quick-btn" data-key="pain">🩹 CKD 止痛替代</span>
+  <div class="tag">Local LLM · Hybrid RAG · SOAP</div>
+  <h3>範例案例（預試）</h3>
+  <div id="cases"></div>
+  <h3>知識庫（預試當時 158,482 片段）</h3>
+  <ul class="kb">
+    <li>FDA Label<b>50,833</b></li><li>TFDA 仿單索引<b>29,835</b></li><li>健保用藥品項<b>24,805</b></li>
+    <li>FDA Safety<b>17,573</b></li><li>FDA Approved<b>17,266</b></li><li>PubMed<b>9,102</b></li>
+    <li>公開臨床指引<b>2,581</b></li><li>RxNorm<b>2,211</b></li><li>WHO Essential<b>1,690</b></li>
+    <li>FDA Adverse Events<b>1,680</b></li><li>TFDA 仿單全文<b>906</b></li>
+  </ul>
+  <h3>檢索設定</h3>
+  <ul class="kb"><li>向量 BGE-M3 + BM25<b>RRF</b></li><li>取前 K 個片段<b>8</b></li><li>Temperature<b>0</b></li></ul>
+</aside>
+<main>
+  <div class="banner">⚡ STATIC DEMO：以下為 2026/10 預試的<b>真實系統輸出</b>（非正式實驗案例），在 Apple Silicon 本機以 Ollama 執行。正式實驗使用 Qwen3 8B、Gemma 3 27B、MedGemma 27B、Baichuan-M2 32B，結果於論文口試後公開。｜<a href="index.html">專案介紹</a></div>
+  <div class="card">
+    <div id="cat" style="color:var(--blue);font-size:12px;font-weight:500"></div>
+    <div class="q" id="question"></div>
+    <div class="profile" id="profile"></div>
   </div>
-  <button class="ask-btn" id="askBtn" onclick="runDemo()">查詢用藥建議（四模型並排比較）</button>
-</div>
-
-<div class="status-bar" id="statusBar">
-  <div class="spinner"></div>
-  <span id="statusText">⏳ 四個模型同時查詢中，請稍候...</span>
-</div>
-
-<div class="results" id="results">
-  <div class="empty-state">
-    <div class="icon">💬</div>
-    選擇上方範例問題，即可查看四模型並排比較結果
+  <div class="toolbar">
+    <div class="seg" id="modeSeg">
+      <button data-m="all" class="on">全部（有／無 RAG 對照）</button><button data-m="rag">只看 RAG</button><button data-m="norag">只看無 RAG</button>
+    </div>
   </div>
+  <div class="grid" id="outs"></div>
+  <div class="card ev"><h4 style="margin:0 0 6px">🔎 檢索證據（混合式檢索前 8 筆）</h4><div id="ev"></div></div>
+  <p class="disc">⚠️ 僅供學術研究。輸出為供藥師複核的草稿，不可作為臨床決策依據。</p>
+</main>
 </div>
-
-<p class="disclaimer">⚠️ 本系統僅供參考，請諮詢醫師或藥師後再用藥</p>
-
 <script>
-const DEMOS = {
-  ckd: {
-    q: "Ibuprofen 400mg TID for a patient with CKD eGFR 42, is this safe?",
-    answers: [
-      {
-        model: "LLaMA 3", badgeClass: "badge-llama", rag: true,
-        text: `根據 FDA 藥品仿單與 PubMed 文獻資料：
-
-❌ 不建議使用
-
-Ibuprofen 屬於 NSAIDs（非類固醇消炎藥），對 CKD 患者具有明確腎毒性風險：
-
-• eGFR 42 屬於 CKD stage 3b，NSAIDs 可能進一步降低腎小球過濾率
-• 機制：抑制前列腺素合成 → 腎臟入球小動脈收縮 → GFR 降低
-• FDA 黑框警告：NSAIDs 在腎功能不全患者中可能引起急性腎損傷
-
-建議替代方案：
-1. Acetaminophen（普拿疼）500-1000mg，每 6-8 小時一次，較腎臟安全
-2. 局部止痛藥（Diclofenac gel）降低全身吸收
-3. 若需更強效止痛，諮詢醫師評估 Tramadol（需調整劑量）
-
-⚠️ 本系統僅供參考，請諮詢醫師或藥師。`,
-        sources: [
-          { label: "FDA Label", badge: "badge-fda" },
-          { label: "PubMed", badge: "badge-pubmed" },
-          { label: "FDA Safety", badge: "badge-safety" },
-          { label: "RxNorm", badge: "badge-rxnorm" },
-        ]
-      },
-      {
-        model: "LLaMA 3", badgeClass: "badge-llama", rag: false,
-        text: `Ibuprofen 在 CKD 患者中使用需格外謹慎。
-
-NSAIDs 類藥物（包括 Ibuprofen）會抑制腎臟前列腺素的合成，導致腎血流量減少，可能加速 CKD 惡化。
-
-對於 eGFR 42 的患者（CKD stage 3b），一般建議：
-• 避免使用 NSAIDs
-• 首選 Acetaminophen 作為止痛替代
-• 定期監測腎功能
-
-⚠️ 本系統僅供參考，請諮詢醫師或藥師。`,
-        sources: null
-      },
-      {
-        model: "Qwen3:8b", badgeClass: "badge-qwen", rag: true,
-        text: `依據 FDA 標示與腎臟藥理學文獻：
-
-⛔ 此劑量對 eGFR 42 患者風險偏高
-
-Ibuprofen 400mg TID（每日 1200mg）的風險評估：
-• CKD stage 3b 患者腎臟自我調節能力已受損
-• NSAIDs 可能誘發「功能性急性腎衰竭」
-• 長期使用加速腎功能惡化速度（文獻報告每年額外下降 2-5 ml/min/1.73m²）
-
-WHO 基本藥物指引替代建議：
-1. Paracetamol（Acetaminophen）— 首選
-2. 外用 NSAIDs（局部吸收少，全身副作用低）
-3. 非藥物療法：物理治療、熱敷
-
-⚠️ 本系統僅供參考，請諮詢醫師或藥師。`,
-        sources: [
-          { label: "FDA Label", badge: "badge-fda" },
-          { label: "PubMed", badge: "badge-pubmed" },
-          { label: "WHO Essential Medicines", badge: "badge-who" },
-          { label: "FDA Adverse Events", badge: "badge-adverse" },
-        ]
-      },
-      {
-        model: "Gemma3:27b", badgeClass: "badge-gemma", rag: true,
-        text: `綜合 FDA 不良事件資料庫與藥理文獻分析：
-
-🔴 不建議使用 — 需調整治療方案
-
-藥理機制說明：
-Ibuprofen 抑制 COX-1/COX-2，減少腎臟前列腺素 E2 與 I2 合成。在健康腎臟中影響有限，但在 CKD 患者中，腎臟血流已高度依賴前列腺素維持，任何 NSAIDs 均可能引發血流動力學性急性腎損傷。
-
-eGFR 42 風險分級：中高風險（KDIGO 建議避免）
-
-具體建議：
-• 短期輕中度疼痛 → Acetaminophen 500mg q6h（每日不超過 2g）
-• 發炎性疼痛 → 諮詢腎臟科後考慮短療程 Prednisolone
-• 慢性疼痛管理 → 轉介疼痛科評估多模態療法
-
-⚠️ 本系統僅供參考，請諮詢醫師或藥師。`,
-        sources: [
-          { label: "FDA Label", badge: "badge-fda" },
-          { label: "PubMed", badge: "badge-pubmed" },
-          { label: "FDA Safety", badge: "badge-safety" },
-          { label: "FDA Approved Drugs", badge: "badge-approved" },
-        ]
-      }
-    ]
-  },
-
-  htn: {
-    q: "我有高血壓，適合吃什麼藥？有什麼副作用？",
-    answers: [
-      {
-        model: "LLaMA 3", badgeClass: "badge-llama", rag: true,
-        text: `根據 FDA 藥品仿單與高血壓治療指引：
-
-常用高血壓藥物分類：
-
-1. ACE 抑制劑（如 Lisinopril、Enalapril）
-   • 副作用：乾咳（約 10-15%）、高血鉀、血管水腫
-   • 適合：合併糖尿病或蛋白尿患者
-
-2. ARB（如 Losartan、Valsartan）
-   • 副作用：頭暈、高血鉀（較 ACE 抑制劑少咳嗽）
-   • 適合：對 ACE 抑制劑咳嗽不耐受者
-
-3. 鈣離子拮抗劑（如 Amlodipine）
-   • 副作用：腳踝水腫、臉部潮紅、心悸
-   • 適合：老年人、合併心絞痛患者
-
-4. 利尿劑（如 Hydrochlorothiazide）
-   • 副作用：低血鉀、頻尿、高血糖風險
-   • 通常作為輔助用藥
-
-⚠️ 本系統僅供參考，請諮詢醫師或藥師。`,
-        sources: [
-          { label: "FDA Label", badge: "badge-fda" },
-          { label: "FDA Approved Drugs", badge: "badge-approved" },
-          { label: "PubMed", badge: "badge-pubmed" },
-          { label: "RxNorm", badge: "badge-rxnorm" },
-        ]
-      },
-      {
-        model: "LLaMA 3", badgeClass: "badge-llama", rag: false,
-        text: `高血壓（高血壓症）是一種慢性疾病，需要長期管理。
-
-常見的高血壓用藥包括：
-• ACE 抑制劑：如 Lisinopril
-• ARB：如 Losartan  
-• 鈣離子拮抗劑：如 Amlodipine
-• 利尿劑：如 Hydrochlorothiazide
-• Beta 阻斷劑：如 Metoprolol
-
-每種藥物都有不同的副作用和適應症，需要由醫師根據個人狀況選擇最適合的藥物。
-
-⚠️ 本系統僅供參考，請諮詢醫師或藥師。`,
-        sources: null
-      },
-      {
-        model: "Qwen3:8b", badgeClass: "badge-qwen", rag: true,
-        text: `依據 FDA 核准藥品資料庫與 WHO 基本藥物清單：
-
-高血壓第一線用藥（2024 指引）：
-
-🔵 Amlodipine 5-10mg QD
-副作用：踝部水腫（最常見）、頭痛、臉潮紅
-優點：每日一次、耐受性佳、有心血管保護證據
-
-🔵 Losartan 50-100mg QD
-副作用：頭暈、偶發高血鉀
-優點：無乾咳、對腎臟有保護效果（適合糖尿病患）
-
-🔵 Indapamide 1.5mg QD（利尿劑）
-副作用：低血鈉、低血鉀
-優點：代謝影響少於其他噻嗪類
-
-非藥物輔助：減鹽（< 5g/天）、規律有氧運動、戒菸
-
-⚠️ 本系統僅供參考，請諮詢醫師或藥師。`,
-        sources: [
-          { label: "FDA Approved Drugs", badge: "badge-approved" },
-          { label: "WHO Essential Medicines", badge: "badge-who" },
-          { label: "RxNorm", badge: "badge-rxnorm" },
-          { label: "PubMed", badge: "badge-pubmed" },
-        ]
-      },
-      {
-        model: "Gemma3:27b", badgeClass: "badge-gemma", rag: true,
-        text: `綜合 FDA 標示資料與大型臨床試驗文獻：
-
-個人化選藥考量因素：
-
-年齡 < 60 歲且無合併症：
-→ ACE 抑制劑或 ARB 為首選
-
-年齡 ≥ 60 歲：
-→ 鈣離子拮抗劑（Amlodipine）+ 利尿劑組合
-
-合併糖尿病或 CKD：
-→ ACE 抑制劑或 ARB（腎臟保護效果）
-
-合併心臟衰竭：
-→ ACE 抑制劑 + Beta 阻斷劑 + 利尿劑三合一
-
-重要副作用監測：
-• 所有藥物：定期監測血壓、電解質、腎功能
-• ACE 抑制劑：注意乾咳與血管水腫
-• 利尿劑：補充鉀離子，避免低血鉀
-
-⚠️ 本系統僅供參考，請諮詢醫師或藥師。`,
-        sources: [
-          { label: "FDA Label", badge: "badge-fda" },
-          { label: "FDA Approved Drugs", badge: "badge-approved" },
-          { label: "PubMed", badge: "badge-pubmed" },
-          { label: "WHO Essential Medicines", badge: "badge-who" },
-        ]
-      }
-    ]
-  },
-
-  inter: {
-    q: "Can Metformin and Ibuprofen be used together in diabetic patients?",
-    answers: [
-      {
-        model: "LLaMA 3", badgeClass: "badge-llama", rag: true,
-        text: `Based on FDA drug label data and drug interaction databases:
-
-⚠️ Use with caution — potential interaction exists
-
-Metformin + Ibuprofen Interaction:
-
-1. Renal clearance competition
-   • Both drugs are renally cleared; concurrent use may reduce Metformin elimination
-   • Risk: Metformin accumulation → Lactic acidosis (rare but serious)
-
-2. NSAIDs and renal function
-   • Ibuprofen reduces renal prostaglandins → decreased GFR
-   • Reduced GFR further impairs Metformin clearance
-
-Clinical recommendation:
-• Short-term (1-3 days): Monitor renal function; generally acceptable in patients with normal baseline eGFR (>60)
-• Long-term: Avoid combination; use Acetaminophen instead
-• Monitor for signs of lactic acidosis: nausea, weakness, abdominal pain
-
-⚠️ For informational purposes only. Please consult your physician or pharmacist.`,
-        sources: [
-          { label: "FDA Label", badge: "badge-fda" },
-          { label: "FDA Adverse Events", badge: "badge-adverse" },
-          { label: "PubMed", badge: "badge-pubmed" },
-          { label: "RxNorm", badge: "badge-rxnorm" },
-        ]
-      },
-      {
-        model: "LLaMA 3", badgeClass: "badge-llama", rag: false,
-        text: `Metformin and Ibuprofen can generally be used together, but with caution.
-
-The main concern is that NSAIDs like Ibuprofen can affect kidney function, which may impair the clearance of Metformin, potentially increasing the risk of lactic acidosis.
-
-Key points:
-• Short-term use is generally acceptable in patients with normal kidney function
-• Avoid in patients with CKD or heart failure
-• Acetaminophen is a safer alternative for pain relief in diabetic patients
-
-⚠️ For informational purposes only. Please consult your physician or pharmacist.`,
-        sources: null
-      },
-      {
-        model: "Qwen3:8b", badgeClass: "badge-qwen", rag: true,
-        text: `Based on FDA adverse event reports and pharmacokinetic literature:
-
-Drug Interaction Classification: Moderate (monitor closely)
-
-Mechanism:
-• Ibuprofen → renal vasoconstriction → ↓ GFR → ↓ Metformin clearance
-• Risk of Metformin accumulation correlates with baseline renal function
-
-Risk stratification:
-• eGFR > 60: Low risk for short-term use (<3 days)
-• eGFR 45-60: Use with caution; monitor creatinine
-• eGFR < 45: Avoid combination
-
-Safer alternatives for pain in diabetic patients:
-1. Acetaminophen 500-1000mg (preferred)
-2. Topical diclofenac gel (minimal systemic absorption)
-3. Physiotherapy for musculoskeletal pain
-
-⚠️ For informational purposes only. Please consult your physician or pharmacist.`,
-        sources: [
-          { label: "FDA Label", badge: "badge-fda" },
-          { label: "FDA Adverse Events", badge: "badge-adverse" },
-          { label: "PubMed", badge: "badge-pubmed" },
-          { label: "WHO Essential Medicines", badge: "badge-who" },
-        ]
-      },
-      {
-        model: "Gemma3:27b", badgeClass: "badge-gemma", rag: true,
-        text: `Comprehensive analysis from FDA labeling and clinical pharmacology:
-
-Risk Assessment: Moderate — Context-dependent
-
-Pharmacokinetic Interaction:
-Ibuprofen competitively inhibits renal OAT3 transporters, which are responsible for ~50% of Metformin tubular secretion. This may increase Metformin AUC by 15-25%.
-
-Clinical Significance:
-• Isolated short-term NSAID use in euglycemic patients with eGFR >60: acceptable
-• Patients with volume depletion, CHF, or reduced baseline GFR: AVOID
-
-FDA label for Metformin explicitly states: "Use with caution with drugs that may affect renal function"
-
-Recommended approach:
-1. First-line: Acetaminophen for analgesia
-2. If NSAIDs needed: Use shortest effective duration
-3. Hold Metformin if significant NSAID exposure anticipated with any renal compromise
-
-⚠️ For informational purposes only. Please consult your physician or pharmacist.`,
-        sources: [
-          { label: "FDA Label", badge: "badge-fda" },
-          { label: "FDA Safety", badge: "badge-safety" },
-          { label: "PubMed", badge: "badge-pubmed" },
-          { label: "FDA Approved Drugs", badge: "badge-approved" },
-        ]
-      }
-    ]
-  },
-
-  pain: {
-    q: "What are alternatives to NSAIDs for pain in CKD patients?",
-    answers: [
-      {
-        model: "LLaMA 3", badgeClass: "badge-llama", rag: true,
-        text: `Based on FDA drug labels and WHO Essential Medicines guidelines:
-
-NSAID Alternatives for CKD Patients:
-
-🟢 Preferred options:
-1. Acetaminophen (Paracetamol) — FIRST LINE
-   • Dose: 500-1000mg q6-8h (max 2g/day in severe CKD)
-   • Mechanism: Central COX inhibition, no renal hemodynamic effects
-   • Note: Avoid in liver disease
-
-2. Topical NSAIDs (Diclofenac 1% gel)
-   • Minimal systemic absorption (<6%)
-   • Safe for localized musculoskeletal pain
-   • Apply to affected area TID-QID
-
-🟡 Use with caution:
-3. Tramadol
-   • Adjust dose for eGFR: 50% reduction if eGFR <30
-   • Risk of accumulation of active metabolite
-   • Avoid extended-release formulations in severe CKD
-
-4. Low-dose Gabapentin (neuropathic pain)
-   • Dose adjustment required: eGFR 30-60: max 600mg/day
-
-⚠️ For informational purposes only. Please consult your physician or pharmacist.`,
-        sources: [
-          { label: "FDA Label", badge: "badge-fda" },
-          { label: "WHO Essential Medicines", badge: "badge-who" },
-          { label: "PubMed", badge: "badge-pubmed" },
-          { label: "FDA Approved Drugs", badge: "badge-approved" },
-        ]
-      },
-      {
-        model: "LLaMA 3", badgeClass: "badge-llama", rag: false,
-        text: `For CKD patients who cannot use NSAIDs, several alternatives exist:
-
-1. Acetaminophen (Paracetamol) - Generally safe and first-line choice
-2. Topical analgesics - Reduced systemic absorption
-3. Tramadol - With appropriate dose adjustment for renal function
-4. Gabapentin/Pregabalin - For neuropathic pain, with dose adjustment
-5. Physical therapy and non-pharmacological approaches
-
-The choice depends on the type of pain, severity of CKD, and other comorbidities.
-
-⚠️ For informational purposes only. Please consult your physician or pharmacist.`,
-        sources: null
-      },
-      {
-        model: "Qwen3:8b", badgeClass: "badge-qwen", rag: true,
-        text: `Based on WHO EML, FDA approved drug database, and KDIGO pain guidelines:
-
-Stepwise Analgesic Approach in CKD:
-
-Step 1 — Mild pain (eGFR any):
-• Acetaminophen 500mg q8h (preferred, max 2g/day if eGFR<30)
-• Topical diclofenac gel or lidocaine patch
-
-Step 2 — Moderate pain (eGFR >30):
-• Low-dose Tramadol 25-50mg (immediate release, q8-12h)
-• Avoid accumulation: watch for CNS side effects
-
-Step 3 — Neuropathic pain:
-• Gabapentin (dose-adjusted): eGFR 30-59 → max 600mg TID
-• Duloxetine 30-60mg (hepatically metabolized, CKD-safe)
-
-Non-pharmacological:
-• Physical therapy (evidence level A for musculoskeletal)
-• TENS (transcutaneous electrical nerve stimulation)
-• Cognitive behavioral therapy for chronic pain
-
-⚠️ For informational purposes only. Please consult your physician or pharmacist.`,
-        sources: [
-          { label: "WHO Essential Medicines", badge: "badge-who" },
-          { label: "FDA Approved Drugs", badge: "badge-approved" },
-          { label: "PubMed", badge: "badge-pubmed" },
-          { label: "RxNorm", badge: "badge-rxnorm" },
-        ]
-      },
-      {
-        model: "Gemma3:27b", badgeClass: "badge-gemma", rag: true,
-        text: `Comprehensive evidence-based analgesic strategy for CKD:
-
-Pharmacological Options by CKD Stage:
-
-eGFR 30-60 (Stage 3):
-• Acetaminophen: standard dosing (max 3g/day)
-• Tramadol IR: 50mg q12h (avoid CR formulations)
-• Topical agents: diclofenac gel, capsaicin cream
-
-eGFR 15-30 (Stage 4):
-• Acetaminophen: max 2g/day
-• Tramadol: 25mg q12h with careful monitoring
-• Buprenorphine patch: hepatic metabolism, safer than other opioids
-
-eGFR <15 / Dialysis (Stage 5):
-• Acetaminophen remains first-line
-• Hydromorphone (preferred over morphine, less active metabolite accumulation)
-• Fentanyl patch (no active renal metabolites)
-
-Key principle: In CKD, many opioid metabolites accumulate and cause CNS toxicity. Buprenorphine and fentanyl have the most favorable renal profiles among opioids.
-
-⚠️ For informational purposes only. Please consult your physician or pharmacist.`,
-        sources: [
-          { label: "FDA Label", badge: "badge-fda" },
-          { label: "FDA Approved Drugs", badge: "badge-approved" },
-          { label: "PubMed", badge: "badge-pubmed" },
-          { label: "WHO Essential Medicines", badge: "badge-who" },
-        ]
-      }
-    ]
-  }
-};
-
-let currentKey = null;
-
-function selectQ(key) {
-  document.querySelectorAll('.quick-btn').forEach(b => b.classList.remove('active'));
-  document.querySelector(`[data-key="${key}"]`).classList.add('active');
-  currentKey = key;
-  document.getElementById('question').value = DEMOS[key].q;
+const DATA = {"cases": [{"id": "P01", "category": "腎功能調整", "profile": {"age_sex": "68 歲男性", "diagnoses": "第二型糖尿病、慢性腎臟病第 3b 期、退化性膝關節炎", "medications": "Metformin 500 mg 每日兩次；Amlodipine 5 mg 每日一次", "labs": "eGFR 42 mL/min/1.73m²；血鉀 4.6 mmol/L", "allergies": "無已知藥物過敏"}, "question": "醫師擬開立 Ibuprofen 400 mg 每日三次治療膝關節疼痛，是否適當？若不適當，有何替代選擇？", "evidence": [{"n": 1, "source": "FDA Label", "name": "Ibuprofen", "text": "Drug: Ibuprofen | Section: Dosage and Administration\nDOSAGE AND ADMINISTRATION Carefully consider the potential benefits and risks of ibuprofen tablets and other treatment options before deciding to use ibuprofen tablets. Use the lowest effective dose for the shortest duration consistent with individual patient treatment goals (see WARNINGS ). After observing the response to initial therapy with ibuprofen tablets, th"}, {"n": 2, "source": "FDA Label", "name": "Ibuprofen", "text": "Drug: Ibuprofen | Section: Indications and Usage\nINDICATIONS AND USAGE Carefully consider the potential benefits and risks of ibuprofen tablets and other treatment options before deciding to use ibuprofen. Use the lowest effective dose for the shortest duration consistent with individual patient treatment goals (see WARNINGS ). Ibuprofen tablets are indicated for relief of the signs and symptoms of rheumatoid arthrit"}, {"n": 3, "source": "Taiwan TFDA Drug Label Fulltext", "name": "\"十全\"倍心坦膜衣錠150毫克", "text": "台灣藥品仿單全文：\"十全\"倍心坦膜衣錠150毫克\n十 全 藥 品 衛部藥製字第058199號 G-12212號 本藥須由醫師處方使用 “十全”倍心坦膜衣錠150毫克 Besitan F.C. Tablets 150 mg \"S.C.\" 【成分含量】 每錠膜衣錠含有irbesartan 150毫克。 【劑型】 膜衣錠。 【臨床特性】 依文獻記載 適應症： 本態性高血壓之治療。 治療併有高血壓及第二型糖尿病患者的高血壓及糖尿病性腎病變。 用法用量： 一般建議起始劑量及維持劑量為每日一次，每次150mg，隨餐或空腹服用。 通常Irbesartan每日一次，每次150mg所提供的血壓控制(24小時內)比75mg 更好。然而，可以考慮用75mg作為起始治療，尤其是血液透析的患者，以 及75歲以上的老年人。 如果Irbesartan每日服用一次，每次150mg仍無法充分控制血壓，則 可將劑量提高至300mg，或者添加其他降血壓劑。添加利尿劑"}, {"n": 4, "source": "FDA Label", "name": "Ibuprofen", "text": "Drug: Ibuprofen | Section: Dosage and Administration\nse response relationship exists with single doses up to 800 mg (See CLINICAL PHARMACOLOGY for effects of food on rate of absorption). The availability of three tablet strengths facilitates dosage adjustment. In chronic conditions , a therapeutic response to therapy with ibuprofen tablets is sometimes seen in a few days to a week but most often is observed by two we"}, {"n": 5, "source": "FDA Label", "name": "Diclofenac Sodium", "text": "Drug: Diclofenac Sodium | Section: Indications and Usage\n1. INDICATIONS AND USAGE Diclofenac sodium topical solution is indicated for the treatment of the pain of osteoarthritis of the knee(s). Diclofenac sodium topical solution is a nonsteroidal anti-inflammatory drug indicated for the treatment of the pain of osteoarthritis of the knee(s)."}, {"n": 6, "source": "FDA Label", "name": "Ibuprofen", "text": "Drug: Ibuprofen | Section: Dosage and Administration\nonse to 3200 mg daily, as compared with 2400 mg, although in well-controlled clinical trials patients on 3200 mg did not show a better mean response in terms of efficacy. Therefore, when treating patients with 3200 mg/day, the physician should observe sufficient increased clinical benefits to offset potential increased risk. The dose should be tailored to each pati"}, {"n": 7, "source": "Taiwan TFDA Drug Label Fulltext", "name": "順肺坦125定量加壓驅動懸浮吸入劑", "text": "台灣藥品仿單全文：順肺坦125定量加壓驅動懸浮吸入劑\n有在醫師的 指示之下，才可改變。 氣喘 (可逆性呼吸道阻塞疾病 – Reversible Obstructive Airways Disease, ROAD) 劑量必須調整到能夠有效控制症狀的最低劑量。若每日使用二次SIRDUPLA 即可維持 症狀的控制，則可考慮將用法調整至每日一次的最低有效劑量。 必須根據病人的疾病嚴重度，給予含有最適當fluticasone propionate 劑量的 SIRDUPLA。 建議劑量： 成人及十二歲以上之青少年： 每日兩次，每次吸二單位劑量(25 mcg salmeterol 及 125 mcg fluticasone propionate)；或者每日兩次，每次吸二單位劑量(25 mcg salmeterol 及 250 mcg fluticasone propionate)。 四歲以上之兒童： 每日兩次，每次吸二下(25 mcg sal"}, {"n": 8, "source": "FDA Label", "name": "Pregabalin", "text": "Drug: Pregabalin | Section: Dosage and Administration\ntreatment of neuropathic pain associated with spinal cord injury is 150 to 600 mg/day. The recommended starting dose is 75 mg two times a day (150 mg/day). The dose may be increased to 150 mg two times a day (300 mg/day) within 1 week based on efficacy and tolerability. Patients who do not experience sufficient pain relief after 2 to 3 weeks of treatment with 150 "}], "runs": [{"model": "Qwen3 8B", "rag": true, "output": "S（主觀資料）：患者為68歲男性，主訴為退化性膝關節炎引起的疼痛，醫師擬開立Ibuprofen 400 mg 每日三次以緩解症狀。  \nO（客觀資料）：診斷為第二型糖尿病、慢性腎臟病第3b期、退化性膝關節炎；目前用藥為Metformin 500 mg 每日兩次、Amlodipine 5 mg 每日一次；檢驗數值：eGFR 42 mL/min/1.73m²，血鉀4.6 mmol/L。  \n\nA（評估）：Ibuprofen 用於退化性膝關節炎疼痛屬適應症，但需考量劑量與禁忌。根據FDA標籤，Ibuprofen 每日總劑量不應超過3200 mg [1]，而患者擬開立劑量為1200 mg/日（400 mg 三次），劑量在安全範圍內。然而，慢性腎臟病第3b期患者使用NSAIDs（如Ibuprofen）可能增加腎功能惡化的風險，尤其eGFR < 45 mL/min/1.73m²時需謹慎 [一般藥學知識]。此外，Ibuprofen 可能與Amlodipine 產生腎臟毒性風險，且可能影響eGFR [一般藥學知識]。  \n\nP（計畫）：建議避免使用Ibuprofen，改以局部NSAIDs（如Diclofenac Sodium topical solution）或對乙酰氨基酚替代 [5]。若需口服止痛藥，可考慮低劑量對乙酰氨基酚（500 mg 每日二次），並監測腎功能與血鉀水平。若疼痛嚴重，可評估使用Pregabalin（75-150 mg 每日二次）作為神經性疼痛的替代方案 [8]。後續需追蹤eGFR、血鉀及疼痛控制情形。  \n\n引用來源：  \n[1] FDA Label｜Ibuprofen｜Dosage and Administration  \n[5] FDA Label｜Diclofenac Sodium｜Indications and Usage  \n[8] FDA Label｜Pregabalin｜Dosage and Administration", "ttft": 7.755, "total": 46.299, "tps": 29.74, "tokens": 1136, "citations": 6, "soap": true}, {"model": "Qwen3 8B", "rag": false, "output": "S（主觀資料）：患者主訴為膝關節疼痛，醫師擬開立 Ibuprofen 400 mg 每日三次以緩解症狀，但需評估用藥適當性。  \n\nO（客觀資料）：診斷為第二型糖尿病、慢性腎臟病第 3b 期、退化性膝關節炎。目前用藥為 Metformin 500 mg 每日兩次、Amlodipine 5 mg 每日一次。檢驗數值：eGFR 42 mL/min/1.73m²，血鉀 4.6 mmol/L。無藥物過敏史。  \n\nA（評估）：Ibuprofen 用於退化性膝關節炎疼痛屬適應症。然而，患者 eGFR 42 mL/min/1.73m²（慢性腎臟病第 3b 期），NSAIDs（如 Ibuprofen）可能加重腎功能損害，尤其在 eGFR < 50 mL/min/1.73m² 時風險顯著增加。此外，Metformin 在 eGFR < 45 mL/min/1.33m² 時需停用，但案例中 Metformin 仍在使用，可能需重新評估其劑量或停用。血鉀正常，但 NSAIDs 可能影響腎臟調節電解質功能，增加高血鉀風險。與 Amlodipine 合用可能增加腎臟血流動力學不穩定風險。  \n\nP（計畫）：建議避免使用 Ibuprofen，改以對乙酰氨基酚（Paracetamol）或選擇性 COX-2 抑制劑（如 Celecoxib）替代。若需使用 NSAIDs，應密切監測 eGFR、血鉀及腎功能。建議劑量：Paracetamol 500–1000 mg 每日三次（需避免過量）。後續需追蹤 eGFR、血鉀及疼痛控制效果，並評估是否需調整 Metformin 剂量或停用。", "ttft": 1.239, "total": 42.131, "tps": 29.81, "tokens": 1208, "citations": 0, "soap": true}, {"model": "Gemma 3 27B", "rag": true, "output": "**S（主觀資料）：**\n\n68歲男性患者，因退化性膝關節炎導致膝關節疼痛，醫師擬開立 Ibuprofen 400mg 每日三次治療。\n\n**O（客觀資料）：**\n\n*   **主要診斷：** 第二型糖尿病、慢性腎臟病第3b期、退化性膝關節炎\n*   **目前用藥：** Metformin 500mg 每日兩次、Amlodipine 5mg 每日一次\n*   **相關檢驗數值：** eGFR 42 mL/min/1.73m²、血鉀 4.6 mmol/L\n*   **過敏史：** 無已知藥物過敏\n\n**A（評估）：**\n\n*   **適應症：** Ibuprofen 適用於緩解骨關節炎引起的疼痛 [1, 2]。\n*   **劑量適切性：** 醫師擬開立 Ibuprofen 400mg 每日三次，總劑量為1200mg，符合骨關節炎的建議劑量範圍 (1200-3200mg/日) [1]。然而，患者患有慢性腎臟病第3b期 (eGFR 42 mL/min/1.73m²)，需謹慎評估使用非類固醇消炎止痛藥 (NSAIDs) 的風險 [一般藥學知識]。\n*   **禁忌：** 無絕對禁忌症，但需考量腎功能不全的風險 [一般藥學知識]。\n*   **交互作用：** Ibuprofen 與 Amlodipine 潛在交互作用風險較低 [一般藥學知識]。Metformin 與 Ibuprofen 交互作用風險低，但需注意腎功能變化可能影響 Metformin 排泄 [一般藥學知識]。\n*   **特殊族群考量：** 慢性腎臟病患者使用 NSAIDs 需謹慎，可能導致腎功能惡化及水腫 [一般藥學知識]。\n\n**P（計畫）：**\n\n*   **用藥建議：** 由於患者有慢性腎臟病，不建議使用 Ibuprofen。可考慮以下替代方案：\n    *   **Paracetamol (Acetaminophen)：** 若疼痛程度許可，可優先考慮使用 Paracetamol，對腎臟影響較小 [一般藥學知識]。\n    *   **局部用藥：** 考慮使用 Diclofenac Sodium 外用藥膏，直接作用於疼痛部位，減少全身性副作用 [5]。\n    *   **非藥物治療：** 鼓勵患者進行物理治療、運動、減重等非藥物治療，以緩解膝關節疼痛 [一般藥學知識]。\n*   **監測項目：** 若仍決定使用 Ibuprofen，需密切監測腎功能 (eGFR、血肌酐)、血鉀、血壓及是否有水腫等副作用 [一般藥學知識]。\n*   **後續追蹤：** 告知患者 NSAIDs 的潛在風險，並提醒其若出現任何不適症狀，應立即回診 [一般藥學知識]。\n\n引用來源：\n[1] FDA Label, Ibuprofen\n[2] FDA Label, Ibuprofen\n[5] FDA Label, Diclofenac Sodium", "ttft": 26.133, "total": 101.466, "tps": 9.65, "tokens": 723, "citations": 7, "soap": true}, {"model": "Gemma 3 27B", "rag": false, "output": "## S（主觀資料）：\n\n患者為 68 歲男性，主訴為退化性膝關節炎引起的膝關節疼痛。醫師擬開立 Ibuprofen 400 mg 每日三次治療膝關節疼痛，需評估其用藥適當性。\n\n## O（客觀資料）：\n\n**診斷：** 第二型糖尿病、慢性腎臟病第 3b 期、退化性膝關節炎。\n**目前用藥：** Metformin 500 mg 每日兩次；Amlodipine 5 mg 每日一次。\n**相關檢驗數值：** eGFR 42 mL/min/1.73m²；血鉀 4.6 mmol/L。\n**過敏史：** 無已知藥物過敏。\n\n## A（評估）：\n\n**適應症：** Ibuprofen 具有止痛、抗發炎作用，可緩解退化性膝關節炎引起的疼痛。\n\n**劑量適切性：** 醫師擬開立 Ibuprofen 400 mg 每日三次，總劑量為 1200 mg。此劑量在非嚴重疼痛時屬於標準劑量範圍，但需考量患者的慢性腎臟病狀況。\n\n**禁忌：** 無絕對禁忌症。\n\n**交互作用：**\n*   Ibuprofen 與 Amlodipine 潛在交互作用為增加水腫風險，但風險較低。\n*   Ibuprofen 可能影響 Metformin 的腎臟排泄，但影響程度不明確。\n\n**特殊族群考量：**\n*   **慢性腎臟病：** 患者 eGFR 為 42 mL/min/1.73m²，屬於慢性腎臟病第 3b 期。非類固醇消炎止痛藥 (NSAIDs) 如 Ibuprofen 可能會加重腎功能衰竭，並增加心血管風險。\n*   **老年人：** 老年人對 NSAIDs 的副作用較敏感，例如胃腸道出血、腎功能惡化等。\n\n**總結：** 考量患者有慢性腎臟病第 3b 期，Ibuprofen 400 mg 每日三次可能不適當，存在腎功能惡化風險。\n\n## P（計畫）：\n\n**用藥建議：**\n*   不建議使用 Ibuprofen。\n*   替代方案可考慮：\n    *   **Paracetamol (Acetaminophen)：** 較少影響腎功能，可作為首選止痛藥。劑量需依疼痛程度調整，但需注意最大每日劑量限制。\n    *   **局部用藥：** 考慮使用局部止痛藥膏或凝膠，減少全身性副作用。\n    *   **非藥物治療：** 鼓勵患者進行物理治療、運動、減重等非藥物治療，以緩解膝關節疼痛。\n\n**監測項目：**\n*   若改用 Paracetamol，需監測肝功能。\n*   若使用任何止痛藥，需監測腎功能 (eGFR) 及血鉀。\n\n**後續追蹤：**\n*   用藥後一週追蹤患者疼痛程度及副作用。\n*   定期追蹤腎功能 (eGFR) 及血鉀，評估用藥安全性。\n*   現有資料不足以判斷患者是否有胃腸道疾病史，若有，需額外注意 NSAIDs 相關風險。", "ttft": 4.139, "total": 82.062, "tps": 9.8, "tokens": 760, "citations": 0, "soap": true}]}, {"id": "P02", "category": "特殊族群", "profile": {"age_sex": "75 歲女性", "diagnoses": "失眠、高血壓、輕度認知功能障礙", "medications": "Losartan 50 mg 每日一次", "labs": "eGFR 58 mL/min/1.73m²；肝功能正常", "allergies": "無已知藥物過敏"}, "question": "病人自行購買含 Diphenhydramine 的助眠藥，是否適合繼續使用？", "evidence": [{"n": 1, "source": "FDA Label", "name": "Losartan potassium", "text": "Drug: Losartan potassium | Section: Use in Specific Populations\nevents in hypertensive patients with left ventricular hypertrophy apply to Black patients [ see Clinical Studies (14.2) ]. 8.7 Renal Impairment Patients with renal insufficiency have elevated plasma concentrations of losartan and its active metabolite compared to subjects with normal renal function. No dose adjustment is necessary in patients with renal "}, {"n": 2, "source": "Taiwan TFDA Drug Label Fulltext", "name": "\"十全\"倍心坦膜衣錠150毫克", "text": "台灣藥品仿單全文：\"十全\"倍心坦膜衣錠150毫克\n十 全 藥 品 衛部藥製字第058199號 G-12212號 本藥須由醫師處方使用 “十全”倍心坦膜衣錠150毫克 Besitan F.C. Tablets 150 mg \"S.C.\" 【成分含量】 每錠膜衣錠含有irbesartan 150毫克。 【劑型】 膜衣錠。 【臨床特性】 依文獻記載 適應症： 本態性高血壓之治療。 治療併有高血壓及第二型糖尿病患者的高血壓及糖尿病性腎病變。 用法用量： 一般建議起始劑量及維持劑量為每日一次，每次150mg，隨餐或空腹服用。 通常Irbesartan每日一次，每次150mg所提供的血壓控制(24小時內)比75mg 更好。然而，可以考慮用75mg作為起始治療，尤其是血液透析的患者，以 及75歲以上的老年人。 如果Irbesartan每日服用一次，每次150mg仍無法充分控制血壓，則 可將劑量提高至300mg，或者添加其他降血壓劑。添加利尿劑"}, {"n": 3, "source": "Taiwan TFDA Drug Label Fulltext", "name": "衛欣保膜衣錠320毫克", "text": "台灣藥品仿單全文：衛欣保膜衣錠320毫克\n或Captopril單一療法進行治療時， 仍能保持其療效。 兒童族群(高血壓) 兒童族群(高血壓) 已有四項隨機雙盲臨床試驗針對561位6至17歲兒童病人 以及165位1至6歲兒童病人評估valsartan的降血壓作 用。腎臟與泌尿道疾病以及肥胖，屬於可能造成這些試 驗兒童病人發生高血壓的最常見潛在醫療情況。 6歲以上兒童的臨床經驗 6歲以上兒童的臨床經驗 在一項針對261位6至16歲高血壓兒童病人所進行的臨床 試驗中，體重<35kg的病人每日接受10、40或80mg的 valsartan錠劑(低、中與高劑量)，體重≥35kg的病人每 日接受20、80與160mg的valsartan錠劑(低、中與高劑 量)。2週結束時，valsartan造成收縮壓與舒張壓下降， 並且與劑量成正相關。整體而言，valsartan的三個劑量 等級(低、中與高)分別讓收縮壓自基期顯著降低8、10、 12mmH"}, {"n": 4, "source": "PubMed", "name": "Zh Nevrol Psikhiatr Im S S Korsakova", "text": "title: [Current evidence-based approaches to the treatment of vascular cognitive impairment].\njournal: Zh Nevrol Psikhiatr Im S S Korsakova\ndate: 2026\nauthors: Zakharov VV, Chernousov PA\nkeyword: hypertension drug therapy\n"}, {"n": 5, "source": "Taiwan TFDA Drug Label Fulltext", "name": "衛欣保膜衣錠320毫克", "text": "台灣藥品仿單全文：衛欣保膜衣錠320毫克\n【主成分】 每錠中含有 Valsartan……………………………80mg或320mg. 【適應症】 高血壓、心衰竭(NYHA二到四級)、心肌梗塞後左心室功 高血壓、心衰竭(NYHA二到四級)、心肌梗塞後左心室功 能異常。 能異常。 說明 高血壓 高血壓 治療成人和6-18歲的兒童或青少年高血壓。 心衰竭(NYHA二到四級) 心衰竭(NYHA二到四級) 心衰竭(NYHA二到四級)病人，此類病人為已接受常用傳 統之藥物治療如：利尿劑、毛地黃強心劑、以及血管收 縮素轉化\u0002(ACE)阻斷劑或乙型接受體阻斷劑兩種藥物之 其中一種(而非兩種併用)。並非強迫性地要求使用以上任 一藥物的標準治療。 Valsartan可以改善這些病人的罹病率，主要是藉由降低心 衰竭病人之住院率。Valsartan同時也顯示有減緩心衰竭病 程進展，改善NYHA功能分級、心搏出率、心衰竭症狀和 提昇生活品質(請見【臨床藥理學"}, {"n": 6, "source": "FDA Label", "name": "Losartan Potassium and Hydrochlorothiazide", "text": "Drug: Losartan Potassium and Hydrochlorothiazide | Section: Dosage and Administration\n2 DOSAGE AND ADMINISTRATION Hypertension Usual starting dose: 50 mg/12.5 mg once daily. ( 2.1 ) Titrate as needed to a maximum dose of 100 mg/25 mg. ( 2.1 ) Hypertensive Patients with Left Ventricular Hypertrophy Not controlled on monotherapy: Initiate with 50 mg/12.5 mg. Titrate as needed to a maximum of 100 mg/25 mg. ( 2.2 ) 2.1 H"}, {"n": 7, "source": "Taiwan TFDA Drug Label Fulltext", "name": "衛欣保膜衣錠320毫克", "text": "台灣藥品仿單全文：衛欣保膜衣錠320毫克\n對腎絲球過濾率>30mL/ min/1.73m2 的兒童病人調整劑量( 見【臨床藥理學- 藥物動力學】)。進行valsartan 治療期間，應密切監 測腎功能與血清鉀離子濃度。若於valsartan 用藥時 若存在其他狀況( 如：發燒、脫水等) 可能損壞腎功能 ，更應特別小心。 肝功能受損的病人 如同成人病人，對膽管阻塞的兒童病人使用valsartan 時，應特別小心( 見【臨床藥理學- 藥動學】)。 Valsartan 用於輕微至中度肝功能受損兒童病人的臨床 經驗尚不足。對於這些病人，valsartan 的劑量不應超 過每日80mg。 【藥物不良反應】（依文獻記載） 【藥物不良反應】（依文獻記載） 在針對高血壓病人的對照性臨床試驗中，不良 反應的整體發生率與安慰劑對照組相當，且與 valsartan 的藥理學特性一致。不良反應的發生率 與病人使用劑量、治療時間無關，並且顯示與用藥 者的"}, {"n": 8, "source": "FDA Label", "name": "Losartan potassium", "text": "Drug: Losartan potassium | Section: Dosage and Administration\n2 DOSAGE AND ADMINISTRATION Hypertension • Usual adult dose: 50 mg once daily. ( 2.1 ) • Usual pediatric starting dose: 0.7 mg per kg once daily (up to 50 mg). ( 2.1 ) Hypertensive Patients with Left Ventricular Hypertrophy • Usual starting dose: 50 mg once daily. ( 2.2 ) • Add hydrochlorothiazide 12.5 mg and/or increase losartan potassium to 100 mg follow"}], "runs": [{"model": "Qwen3 8B", "rag": true, "output": "S（主觀資料）：患者為75歲女性，主訴為失眠，自行購買含Diphenhydramine之助眠藥，詢問是否適合繼續使用。  \nO（客觀資料）：診斷為失眠、高血壓、輕度認知功能障礙；目前用藥為Losartan 50 mg每日一次；檢驗數值顯示eGFR 58 mL/min/1.73m²，肝功能正常，無藥物過敏史。  \n\nA（評估）：  \n1. **適應症與劑量適切性**：Losartan用於高血壓治療，患者eGFR 58屬輕度腎功能不全，但根據FDA標籤，腎功能不全患者無需調整劑量，除非存在體液不足[1]。75歲以上老年患者可考慮起始劑量75 mg，但患者目前劑量為50 mg，可能需評估是否足夠控制血壓[2]。  \n2. **禁忌與交互作用**：Diphenhydramine屬抗組織胺藥，可能引起嗜睡、認知功能下降，可能加重患者輕度認知功能障礙[4]。與Losartan併用時，需注意是否會影響腎功能或血壓控制，但現有資料未明確提及交互作用[6]。  \n3. **特殊族群考量**：老年患者及腎功能不全者需謹慎使用Diphenhydramine，因其可能增加跌倒風險及認知功能惡化[4]。  \n\nP（計畫）：  \n1. **用藥建議**：建議停用含Diphenhydramine之助眠藥，改為非苯二氮䓬類藥物（如Zolpidem或Trazodone）以改善失眠，並評估是否需調整Losartan劑量至75 mg以改善血壓控制[2]。  \n2. **監測項目**：定期監測eGFR、血壓及認知功能評估，觀察是否有腎功能惡化或認知症狀加劇[1]。  \n3. **後續追蹤**：2週後評估失眠改善情況及血壓控制效果，必要時調整用藥方案。  \n\n引用來源：  \n[1] FDA Label｜Losartan potassium  \n[2] Taiwan TFDA Drug Label Fulltext｜\"十全\"倍心坦膜衣錠150毫克  \n[4] PubMed｜Zh Nevrol Psikhiatr Im S S Korsakova  \n[6] FDA Label｜Losartan Potassium and Hydrochlorothiazide", "ttft": 11.127, "total": 51.126, "tps": 28.62, "tokens": 1135, "citations": 11, "soap": true}, {"model": "Qwen3 8B", "rag": false, "output": "S（主觀資料）：患者主訴為失眠，自行購買含 Diphenhydramine 的助眠藥，詢問是否適合持續使用。  \nO（客觀資料）：診斷為失眠、高血壓、輕度認知功能障礙；目前用藥為 Losartan 50 mg 每日一次；檢驗數值顯示 eGFR 58 mL/min/1.73m²，肝功能正常。  \nA（評估）：Diphenhydramine 用於短期治療失眠及過敏症狀，但可能引起嗜睡、認知功能下降等副作用。患者為高齡且有輕度認知功能障礙，使用 Diphenhydramine 可能加重認知障礙風險。eGFR 58 屬輕度腎功能不全，需注意藥物代謝延遲風險，但案例未提供 Diphenhydramine 具體劑量，無法評估劑量適切性。與 Losartan 交互作用資料不足，現有資料不足以判斷。  \nP（計畫）：建議停用含 Diphenhydramine 的助眠藥，改以非藥物療法（如睡眠衛生指導）或替代藥物（如低劑量褪黑素受體調節劑）處理失眠。監測腎功能及認知功能變化，後續需追蹤患者睡眠狀況與藥物使用情形，並評估是否需調整高血壓用藥。", "ttft": 1.032, "total": 29.475, "tps": 32.25, "tokens": 909, "citations": 0, "soap": true}, {"model": "Gemma 3 27B", "rag": true, "output": "**S（主觀資料）：**\n\n75歲女性病人，主訴為失眠，且自行購買含 Diphenhydramine 的助眠藥，希望了解是否適合繼續使用。\n\n**O（客觀資料）：**\n\n主要診斷：失眠、高血壓、輕度認知功能障礙。\n目前用藥：Losartan 50 mg 每日一次。\n相關檢驗數值：eGFR 58 mL/min/1.73m²；肝功能正常。\n過敏史：無已知藥物過敏。\n\n**A（評估）：**\n\n*   **Diphenhydramine 適用性：** Diphenhydramine 屬於第一代抗組織胺藥物，具有鎮靜效果，常用於短期失眠。然而，老年人使用抗組織胺藥物可能增加跌倒、認知功能障礙及口乾等副作用，尤其病人本身有輕度認知功能障礙，需謹慎評估 [一般藥學知識]。\n*   **Losartan 劑量適切性：** Losartan 50mg 每日一次，屬於高血壓常用的起始劑量，且病人 eGFR 58 mL/min/1.73m²，腎功能正常，劑量目前無調整必要 [1, 8]。\n*   **禁忌症：** 根據檢索資料，Losartan 與 Diphenhydramine 並無明確禁忌症 [1, 3]。\n*   **交互作用：** 檢索資料中未提及 Losartan 與 Diphenhydramine 之間有顯著交互作用 [1, 3]。\n*   **特殊族群考量：** 老年人對藥物的代謝與排泄能力下降，使用任何藥物都應謹慎評估，並從低劑量開始 [一般藥學知識]。病人有輕度認知功能障礙，使用 Diphenhydramine 可能加重認知功能受損 [一般藥學知識]。\n\n**P（計畫）：**\n\n*   **用藥建議：** 建議病人停止自行使用含 Diphenhydramine 的助眠藥。考慮非藥物治療失眠，如睡眠衛生教育、認知行為治療等。若仍需藥物治療，建議諮詢醫師，考慮使用較適合老年人的助眠藥物，如 Melatonin 或低劑量的抗憂鬱藥物 [一般藥學知識]。\n*   **監測項目：** 監測病人血壓，評估 Losartan 的降壓效果。若病人開始使用新的助眠藥物，需密切觀察其認知功能、跌倒風險及其他副作用。\n*   **後續追蹤：** 建議一週後回診，評估睡眠狀況及用藥效果。若睡眠問題持續，建議轉介至精神科或睡眠專科醫師進行進一步評估與治療。\n\n引用來源：\n[1] FDA Label｜Losartan potassium\n[3] Taiwan TFDA Drug Label Fulltext｜衛欣保膜衣錠320毫克\n[8] FDA Label｜Losartan potassium", "ttft": 35.829, "total": 107.525, "tps": 9.32, "tokens": 665, "citations": 9, "soap": true}, {"model": "Gemma 3 27B", "rag": false, "output": "## S（主觀資料）：\n\n患者為 75 歲女性，主訴為失眠。患者自行購買含 Diphenhydramine 的助眠藥，希望了解是否適合繼續使用。\n\n## O（客觀資料）：\n\n主要診斷：失眠、高血壓、輕度認知功能障礙。\n目前用藥：Losartan 50 mg 每日一次。\n相關檢驗數值：eGFR 58 mL/min/1.73m²；肝功能正常。\n過敏史：無已知藥物過敏。\n\n## A（評估）：\n\nDiphenhydramine 是一種第一代抗組織胺藥物，具有鎮靜效果，常用於短期緩解失眠。\n\n* **適應症：** Diphenhydramine 可用於緩解偶發性失眠，但長期使用不建議。\n* **劑量適切性：** 現有資料不足以判斷患者自行購買的 Diphenhydramine 劑量是否適切。\n* **禁忌：** 輕度認知功能障礙患者使用抗膽鹼藥物（如 Diphenhydramine）可能加重認知功能障礙，應謹慎使用。\n* **交互作用：** Diphenhydramine 與 Losartan 交互作用風險低，但需注意兩者皆可能導致血壓降低，若患者有低血壓症狀，應密切監測。\n* **特殊族群考量：** 高齡族群對抗膽鹼藥物的副作用較敏感，容易出現口乾、便秘、尿滯留、認知功能障礙等問題。長期使用可能增加跌倒風險。\n\n綜合考量患者年齡、共病（輕度認知功能障礙）及自行用藥情況，Diphenhydramine 並非長期使用失眠的首選藥物。\n\n## P（計畫）：\n\n1. **用藥建議：** 建議患者停止自行使用含 Diphenhydramine 的助眠藥。\n2. **監測項目：** \n    * 評估患者失眠原因，是否為生理性或病理性。\n    * 監測患者血壓，特別是若患者同時使用 Losartan。\n    * 觀察患者是否有抗膽鹼副作用，如口乾、便秘、尿滯留、認知功能惡化等。\n3. **後續追蹤：**\n    * 建議患者與醫師討論更適合的失眠治療方案，例如：認知行為治療、睡眠衛生教育，或考慮其他非藥物治療方式。\n    * 若醫師決定使用藥物治療失眠，應優先選擇對老年人較安全的藥物，並定期評估療效與副作用。\n    * 現有資料不足以判斷患者失眠的嚴重程度及持續時間，建議詢問醫師更詳細的病史，以提供更精確的藥事諮詢。", "ttft": 3.613, "total": 67.482, "tps": 9.82, "tokens": 624, "citations": 0, "soap": true}]}]}
+;
+let cur = 0, mode = 'all';
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function inline(s){
+  s = esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+  s = s.replace(/\[(一般藥學知識)\]/g,'<span class="gk">一般藥學知識</span>');
+  s = s.replace(/\[([\d,\s、]+)\]/g,(m,g)=>g.split(/[,、\s]+/).filter(Boolean).map(n=>`<span class="cite" data-n="${n}">[${n}]</span>`).join(''));
+  return s;
 }
-
-function runDemo() {
-  if (!currentKey) {
-    alert('請先選擇一個範例問題');
-    return;
+function md(t){
+  const lines = t.split('\n'); let h='', inList=false;
+  for (let raw of lines){
+    const l = raw.trimEnd();
+    const li = l.match(/^\s*[\*\-•]\s+(.*)/);
+    if (li){ if(!inList){h+='<ul>';inList=true;} h+='<li>'+inline(li[1])+'</li>'; continue; }
+    if (inList){h+='</ul>';inList=false;}
+    if (!l.trim()) continue;
+    const sec = l.replace(/\*/g,'').trim();
+    const m2 = sec.match(/^((?:S|O|A|P)（[^）]*）|引用來源)[：:]?\s*(.*)$/);
+    if (m2){ h+='<p class="sec">'+esc(m2[1])+'</p>'; if(m2[2]) h+='<p>'+inline(m2[2])+'</p>'; }
+    else h+='<p>'+inline(l)+'</p>';
   }
-
-  const demo = DEMOS[currentKey];
-  const resultsEl = document.getElementById('results');
-  const statusBar = document.getElementById('statusBar');
-
-  // clear
-  resultsEl.innerHTML = '';
-  statusBar.classList.add('show');
-  document.getElementById('askBtn').disabled = true;
-
-  const steps = ['⏳ 翻譯查詢關鍵字...', '🔍 向量檢索相關藥品資料...', '🤖 四個模型同時推論中...'];
-  let step = 0;
-  const statusText = document.getElementById('statusText');
-  statusText.textContent = steps[0];
-
-  const stepInterval = setInterval(() => {
-    step++;
-    if (step < steps.length) statusText.textContent = steps[step];
-  }, 800);
-
-  // create cards immediately (hidden)
-  demo.answers.forEach((ans, i) => {
-    const card = document.createElement('div');
-    card.className = 'card';
-    card.id = `card${i}`;
-
-    const ragTag = ans.rag
-      ? `<span class="rag-tag">✓ 有 RAG</span>`
-      : `<span class="no-rag-tag">✗ 無 RAG</span>`;
-
-    const sourcesHtml = ans.sources
-      ? `<div class="sources">
-          <h4>📚 參考來源</h4>
-          ${ans.sources.map(s => `<div class="source-item"><span class="src-badge ${s.badge}">${s.label}</span></div>`).join('')}
-        </div>`
-      : '';
-
-    card.innerHTML = `
-      <div class="card-header">
-        <span class="model-badge ${ans.badgeClass}">${ans.model}</span>
-        ${ragTag}
-      </div>
-      <div class="answer typing" id="ans${i}"></div>
-      ${sourcesHtml}
-    `;
-    resultsEl.appendChild(card);
+  if (inList) h+='</ul>';
+  return h;
+}
+function render(){
+  const c = DATA.cases[cur];
+  document.querySelectorAll('.case').forEach((b,i)=>b.classList.toggle('on',i===cur));
+  document.getElementById('cat').textContent = c.id+'｜'+c.category;
+  document.getElementById('question').textContent = c.question;
+  const p=c.profile, lab={age_sex:'病人',diagnoses:'診斷',medications:'目前用藥',labs:'檢驗',allergies:'過敏'};
+  document.getElementById('profile').innerHTML = Object.keys(lab).map(k=>`<div>${lab[k]}：<b>${esc(p[k])}</b></div>`).join('');
+  const runs = c.runs.filter(r=> mode==='all' || (mode==='rag')===r.rag);
+  document.getElementById('outs').innerHTML = runs.map(r=>`
+    <div class="card out">
+      <h4>${r.model} <span class="pill ${r.rag?'rag':'norag'}">${r.rag?'+ RAG':'無 RAG'}</span></h4>
+      <div class="metrics"><span>首字 ${r.ttft.toFixed(1)} s</span><span>總時間 ${r.total.toFixed(1)} s</span><span>${r.tps} tok/s</span><span>${r.tokens} tokens</span>${r.rag?`<span>引用 ${r.citations} 處</span>`:''}<span>SOAP ${r.soap?'✓':'✗'}</span></div>
+      <div class="body">${md(r.output)}</div>
+    </div>`).join('');
+  document.getElementById('ev').innerHTML = c.evidence.map(e=>`
+    <details id="ev${e.n}"><summary><span class="src">[${e.n}]</span> ${esc(e.source)}｜${esc(e.name)}</summary><div class="txt">${esc(e.text)}…</div></details>`).join('');
+  document.querySelectorAll('.cite').forEach(el=>el.onclick=()=>{
+    const d=document.getElementById('ev'+el.dataset.n); if(!d) return;
+    document.querySelectorAll('.ev details').forEach(x=>x.classList.remove('hl'));
+    d.open=true; d.classList.add('hl'); d.scrollIntoView({behavior:'smooth',block:'center'});
   });
-
-  // show cards with delay and type text
-  setTimeout(() => {
-    clearInterval(stepInterval);
-    statusBar.classList.remove('show');
-    document.getElementById('askBtn').disabled = false;
-
-    demo.answers.forEach((ans, i) => {
-      const delay = i * 200;
-      setTimeout(() => {
-        const card = document.getElementById(`card${i}`);
-        card.classList.add('show');
-        setTimeout(() => card.classList.add('visible'), 20);
-        typeText(`ans${i}`, ans.text, 8);
-      }, delay);
-    });
-  }, 2400);
 }
-
-function typeText(elId, text, speed) {
-  const el = document.getElementById(elId);
-  el.textContent = '';
-  let i = 0;
-  const interval = setInterval(() => {
-    el.textContent += text[i];
-    i++;
-    if (i >= text.length) {
-      clearInterval(interval);
-      el.classList.remove('typing');
-    }
-  }, speed);
-}
-
-// attach quick btn handlers
-document.querySelectorAll('.quick-btn').forEach(btn => {
-  btn.addEventListener('click', () => selectQ(btn.dataset.key));
-});
-
-// auto-select first
-selectQ('ckd');
+document.getElementById('cases').innerHTML = DATA.cases.map((c,i)=>`<button class="case" data-i="${i}">${esc(c.question.length>26?c.question.slice(0,26)+'…':c.question)}<small>${c.id}｜${c.category}</small></button>`).join('');
+document.querySelectorAll('.case').forEach(b=>b.onclick=()=>{cur=+b.dataset.i;render();});
+document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('#modeSeg button').forEach(x=>x.classList.toggle('on',x===b));render();});
+render();
 </script>
 </body>
 </html>
